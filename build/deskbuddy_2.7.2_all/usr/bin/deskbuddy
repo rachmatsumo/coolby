@@ -1,0 +1,4 @@
+#!/bin/sh
+export PYTHONDONTWRITEBYTECODE=1
+cd /usr/lib/deskbuddy
+exec /usr/bin/python3 -m deskbuddy "$@"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Coolby
+Comment=Desktop companion coolby & widget overlay (jalan di system tray)
+Exec=deskbuddy --background
+Icon=deskbuddy
+Categories=Utility;
+Terminal=false
+StartupNotify=false
+StartupWMClass=deskbuddy
+NoDisplay=true
