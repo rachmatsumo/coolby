@@ -26,13 +26,16 @@ from .calendar_view import CalendarView  # noqa: E402
 from .claude_chat import ClaudeChatView  # noqa: E402
 from .desk import MARGIN, DeskWidget  # noqa: E402
 from .hud_overlay import (  # noqa: E402
+    CalculatorOverlay,
     MusicOverlay,
     PomodoroOverlay,
+    StopwatchOverlay,
     SystemMonitorOverlay,
+    TimerOverlay,
     WeatherOverlay,
 )
 from .journal import JournalView  # noqa: E402
-from .launcher import QuickLauncher  # noqa: E402
+from .launcher import QuickLauncher, ToolsPopup  # noqa: E402
 from .media import MediaWatcher  # noqa: E402
 from .pet import Pet  # noqa: E402
 from .sticky import CSS as STICKY_CSS  # noqa: E402
@@ -265,6 +268,59 @@ window.deskwin, window.deskwin decoration {
     background-color: rgba(52, 211, 153, 0.28);
     border-color: rgba(52, 211, 153, 0.80);
 }
+.ov-mini-btn {
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 8px;
+    padding: 3px 8px;
+    font-size: 8.5pt;
+    font-weight: bold;
+    color: #e2e8f0;
+    min-height: 0;
+    min-width: 0;
+    box-shadow: none;
+    background-image: none;
+}
+.ov-mini-btn:hover {
+    background-color: rgba(34, 211, 238, 0.22);
+    border-color: rgba(34, 211, 238, 0.45);
+}
+.calc-btn {
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 10px;
+    font-weight: bold;
+    color: #f1f5f9;
+    min-height: 0;
+    min-width: 0;
+    box-shadow: none;
+    background-image: none;
+}
+.calc-btn:hover { background-color: rgba(255, 255, 255, 0.15); }
+.calc-op {
+    background-color: rgba(34, 211, 238, 0.14);
+    border: 1px solid rgba(34, 211, 238, 0.28);
+    border-radius: 10px;
+    font-weight: bold;
+    color: #67e8f9;
+    min-height: 0;
+    min-width: 0;
+    box-shadow: none;
+    background-image: none;
+}
+.calc-op:hover { background-color: rgba(34, 211, 238, 0.26); }
+.calc-eq {
+    background-color: rgba(16, 185, 129, 0.82);
+    border: 1px solid rgba(52, 211, 153, 0.90);
+    border-radius: 10px;
+    font-weight: bold;
+    color: #022c22;
+    min-height: 0;
+    min-width: 0;
+    box-shadow: none;
+    background-image: none;
+}
+.calc-eq:hover { background-color: rgba(52, 211, 153, 0.95); }
 window.sumbot, window.sumbot *, window.coolby, window.coolby * { background: transparent; box-shadow: none; }
 """
 
@@ -276,6 +332,9 @@ class DeskBuddy(Gtk.Application):
         ("claude", "Coolby Chat"),
         ("sysmon", "System Monitor"),
         ("pomodoro", "Pomodoro Focus"),
+        ("timer", "Timer"),
+        ("stopwatch", "Stopwatch"),
+        ("calculator", "Kalkulator"),
         ("weather", "Cuaca"),
         ("music", "Pemutar Musik"),
         ("calendar", "Kalender & To-Do"),
@@ -360,11 +419,17 @@ class DeskBuddy(Gtk.Application):
         self.weather_w = WeatherOverlay(self, dict(x=rx2, y=ry, w=220, h=126, visible=True, pin=False))
         self.music_w = MusicOverlay(self, dict(x=rx, y=ry + 138, w=268, h=132, visible=True, pin=False))
         self.pomodoro_w = PomodoroOverlay(self, dict(x=rx2, y=ry + 138, w=220, h=152, visible=True, pin=False))
+        self.timer_w = TimerOverlay(self, dict(x=rx2, y=ry + 302, w=230, h=178, visible=False, pin=False))
+        self.stopwatch_w = StopwatchOverlay(self, dict(x=rx, y=ry + 282, w=230, h=172, visible=False, pin=False))
+        self.calculator_w = CalculatorOverlay(self, dict(x=rx2 - 260, y=ry + 20, w=256, h=336, visible=False, pin=True))
 
         self.widgets = {
             "claude": self.claude_w,
             "sysmon": self.sysmon_w,
             "pomodoro": self.pomodoro_w,
+            "timer": self.timer_w,
+            "stopwatch": self.stopwatch_w,
+            "calculator": self.calculator_w,
             "weather": self.weather_w,
             "music": self.music_w,
             "calendar": self.calendar_w,
@@ -382,6 +447,7 @@ class DeskBuddy(Gtk.Application):
                 w.show_all()
 
         self.launcher = QuickLauncher(self)
+        self.tools_popup = ToolsPopup(self)
         self.tictactoe = TicTacToeWindow(self)
         self.tray = TrayIcon(self)
         if self.weather_auto:
@@ -395,6 +461,18 @@ class DeskBuddy(Gtk.Application):
 
     def open_tictactoe(self):
         self.tictactoe.open_near_pet()
+
+    def open_tools_popup(self):
+        self.tools_popup.toggle_near_pet()
+
+    def open_tool(self, key):
+        if key not in self.widgets:
+            return
+        w = self.widgets[key]
+        if w.get_visible():
+            w.hide_widget()
+        else:
+            w.reveal(front=True)
 
     def summon_coolby(self):
         """Panggil Coolby ke atas jendela aktif dan tampilkan Quick Launcher (Ctrl+Shift+Q)."""

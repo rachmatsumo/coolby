@@ -196,3 +196,120 @@ class QuickLauncher(Gtk.Window):
         self.move(int(x), int(y))
         self.show_all()
         self.present()
+
+
+
+class ToolsPopup(Gtk.Window):
+    """Popup pilihan Tools ringkas di dekat Coolby: Timer, Stopwatch, Kalkulator."""
+
+    TOOLS = (
+        ("timer", "Timer", "timer", "cyan", "T"),
+        ("stopwatch", "Stopwatch", "stopwatch", "violet", "S"),
+        ("calculator", "Kalkulator", "app_calc", "mint", "K"),
+    )
+
+    def __init__(self, app):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.app = app
+        self.set_title("coolby-tools")
+        self.set_decorated(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.set_accept_focus(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_keep_above(True)
+        self.set_app_paintable(True)
+        self.set_resizable(False)
+        self.stick()
+
+        vis = self.get_screen().get_rgba_visual()
+        if vis:
+            self.set_visual(vis)
+        self.connect("draw", self._clear_bg)
+        self.get_style_context().add_class("deskwin")
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("launcher-card")
+        for s in ("start", "end", "top", "bottom"):
+            getattr(card, f"set_margin_{s}")(16)
+
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        hdr.pack_start(Icon("stopwatch", 14, color="violet"), False, False, 0)
+        title = Gtk.Label(label="COOLBY TOOLS", xalign=0)
+        title.get_style_context().add_class("ov-kicker")
+        hdr.pack_start(title, True, True, 0)
+        hint = Gtk.Label(label="T / S / K / ESC", xalign=1)
+        hint.get_style_context().add_class("ov-meta")
+        hdr.pack_end(hint, False, False, 0)
+        card.pack_start(hdr, False, False, 0)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.set_homogeneous(True)
+        for key, label, ic, col, _hk in self.TOOLS:
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("launcher-btn")
+            btn.set_can_focus(False)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            box.set_border_width(8)
+            box.pack_start(Icon(ic, 22, color=col), False, False, 0)
+            lbl = Gtk.Label(label=label)
+            lbl.get_style_context().add_class("ov-sub")
+            box.pack_start(lbl, False, False, 0)
+            btn.add(box)
+            btn.connect("clicked", self._on_pick, key)
+            row.pack_start(btn, True, True, 0)
+
+        card.pack_start(row, True, True, 0)
+        self.add(card)
+
+        self.connect("key-press-event", self._on_key)
+        self.connect("focus-out-event", lambda *_: (self.hide(), False)[1])
+        self.connect("delete-event", lambda *_: (self.hide(), True)[1])
+
+    @staticmethod
+    def _clear_bg(_w, cr):
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        return False
+
+    def _on_pick(self, _btn, key):
+        self.hide()
+        self.app.open_tool(key)
+
+    def _on_key(self, _w, e):
+        if e.keyval == Gdk.KEY_Escape:
+            self.hide()
+            return True
+        ch = (Gdk.keyval_name(e.keyval) or "").lower()
+        for key, _lbl, _ic, _col, hk in self.TOOLS:
+            if ch == hk.lower():
+                self.hide()
+                self.app.open_tool(key)
+                return True
+        return False
+
+    def toggle_near_pet(self):
+        if self.get_visible():
+            self.hide()
+            return
+        pet = getattr(self.app, "pet", None)
+        display = Gdk.Display.get_default()
+        wa = (display.get_primary_monitor() or display.get_monitor(0)).get_workarea()
+        w, h = 330, 150
+        if pet:
+            px, py = pet.get_position()
+            pw, _ph = pet.get_size()
+            x = px + pw // 2 - w // 2
+            y = py - h + 28
+            if y < wa.y + 10:
+                y = py + 180
+        else:
+            x = wa.x + (wa.width - w) // 2
+            y = wa.y + (wa.height - h) // 2
+        x = max(wa.x + 8, min(x, wa.x + wa.width - w - 8))
+        y = max(wa.y + 8, min(y, wa.y + wa.height - h - 8))
+        self.move(int(x), int(y))
+        self.show_all()
+        self.present()

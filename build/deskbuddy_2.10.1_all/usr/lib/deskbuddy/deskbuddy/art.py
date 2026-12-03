@@ -1267,9 +1267,10 @@ SCENES = {
 
 
 ARCH_BUTTONS = (
-    ("chat", "Ngobrol", 24.0, 14.0, LED),
-    ("game", "Game", 100.0, -18.0, CYAN),
-    ("apps", "Aplikasi", 176.0, 14.0, AMBER),
+    ("chat", "Ngobrol", 16.0, 26.0, LED),
+    ("game", "Game", 68.0, -14.0, CYAN),
+    ("tools", "Tools", 132.0, -14.0, (0.65, 0.55, 0.98)),
+    ("apps", "Aplikasi", 184.0, 26.0, AMBER),
 )
 
 
@@ -1342,6 +1343,15 @@ def hover_arch(cr, alpha, hovered_key=None):
             cr.stroke()
             cr.arc(3.5, -1.3, 1.1, 0, 2 * math.pi); cr.fill()
             cr.arc(5.5, 1.3, 1.1, 0, 2 * math.pi); cr.fill()
+        elif key == "tools":
+            # Ikon stopwatch/tools vektor
+            cr.new_sub_path()
+            cr.arc(0.0, 1.5, 6.2, 0, 2 * math.pi)
+            cr.stroke()
+            cr.move_to(0.0, 1.5); cr.line_to(2.8, -1.5)
+            cr.move_to(-2.5, -7.0); cr.line_to(2.5, -7.0)
+            cr.move_to(0.0, -7.0); cr.line_to(0.0, -4.8)
+            cr.stroke()
         elif key == "apps":
             # Grid 3x3 aplikasi vektor
             for r_i in range(3):

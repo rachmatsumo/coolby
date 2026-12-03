@@ -415,6 +415,8 @@ class Pet(Gtk.Window):
                             self.app.open_claude_chat()
                         elif key == "game":
                             self.app.open_tictactoe()
+                        elif key == "tools":
+                            self.app.open_tools_popup()
                         elif key == "apps":
                             self.app.launcher.toggle_near_pet()
                         return True
