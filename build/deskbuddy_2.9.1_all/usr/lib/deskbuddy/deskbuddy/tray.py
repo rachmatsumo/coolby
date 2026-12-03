@@ -211,8 +211,9 @@ class TrayIcon:
         def sep(parent=None):
             item(None, None, parent=parent)
 
-        # Akses cepat Coolby Chat
+        # Akses cepat Coolby Chat & Game
         item("Coolby Chat", self.app.open_claude_chat)
+        item("Main Tic-Tac-Toe", self.app.open_tictactoe)
 
         # Buka Aplikasi cepat
         from .launcher import QUICK_APPS, launch_app

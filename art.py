@@ -178,7 +178,7 @@ def sumbot(cr, t=0.0, dy=0, sit=0, eyes="normal", mouth="none", headphones=False
            glasses=False, tilt=0.0, arm_l=0.06, arm_r=-0.06, antenna="up", look=(0, 0),
            cup=None, blanket=False, breathe=True, walk=None, flash=False, arms=1.0,
            lean=0.0, pad=False, sx=1.0, sy=1.0, wave=0.0, blush=False, umbrella=False,
-           cool=0.0, talking=False):
+           cool=0.0, talking=False, visor_cb=None):
     """Gambar Coolby versi floating pod (tanpa mulut, tanpa kaki, ekspresi murni dari mata)."""
     lx, ly = look
     bob = math.sin(t * 2.5) * 3.0 if breathe else 0.0
@@ -506,12 +506,18 @@ def sumbot(cr, t=0.0, dy=0, sit=0, eyes="normal", mouth="none", headphones=False
     cr.stroke()
     cr.restore()
 
-    # ---------- Ekspresi Murni Lewat Mata LED (Tanpa Mulut)
+    # ---------- Ekspresi Murni Lewat Mata LED (atau konten visor kustom seperti game Pong)
     ox, oy = lx * 6.5, ly * 3.8
     EY = 114
     talk_pulse = (math.sin(t * 14.0) * 1.8) if talking else 0.0
 
-    if not glasses:
+    if visor_cb is not None:
+        cr.save()
+        rrect(cr, 54, 83, 92, 58, 24)
+        cr.clip()
+        visor_cb(cr)
+        cr.restore()
+    elif not glasses:
         for idx, ecx in enumerate((80, 120)):
             ex = ecx + ox
             ey = EY + oy + (talk_pulse if idx == 0 else -talk_pulse * 0.5)
@@ -1014,30 +1020,194 @@ def scene_read(cr, t, look=(0, 0), eyes="normal", headphones=False, sx=1.0, sy=1
         _notes(cr, t)
 
 
+def _draw_ps_controller(cr, cx, cy):
+    """Tampak BELAKANG stik PS yang dipegang Coolby (tombol menghadap Coolby, kita melihat punggung stik + L1/R1 + lightbar)."""
+    cr.save()
+    cr.translate(cx, cy)
+
+    # Tombol bahu L1/L2 & R1/R2 di sisi atas punggung stik
+    for sx in (-19, 9):
+        rrect(cr, sx, -13.5, 10, 5.5, 2.5)
+        fill_stroke(cr, (0.12, 0.16, 0.23), (0.48, 0.58, 0.70, 0.65), 1.0)
+
+    # Siluet punggung stik PS (ergonomis dengan 2 pegangan bawah kiri & kanan)
+    cr.new_path()
+    cr.move_to(-18, -10)
+    cr.line_to(18, -10)
+    cr.curve_to(25, -10, 29, -3, 30, 8)
+    cr.curve_to(31, 15, 25, 19, 20, 16)
+    cr.curve_to(15, 13, 12, 7, 9, 6)
+    cr.line_to(-9, 6)
+    cr.curve_to(-12, 7, -15, 13, -20, 16)
+    cr.curve_to(-25, 19, -31, 15, -30, 8)
+    cr.curve_to(-29, -3, -25, -10, -18, -10)
+    cr.close_path()
+
+    cg = cairo.LinearGradient(0, -10, 0, 18)
+    cg.add_color_stop_rgb(0.0, 0.26, 0.32, 0.42)
+    cg.add_color_stop_rgb(0.55, 0.17, 0.22, 0.30)
+    cg.add_color_stop_rgb(1.0, 0.10, 0.13, 0.20)
+    fill_stroke(cr, cg, (0.60, 0.70, 0.82, 0.65), 1.2)
+
+    # Lightbar LED mint khas punggung stik PS (menyala di bagian tengah atas!)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_source_rgba(*LED, 0.45)
+    cr.set_line_width(6.5)
+    cr.move_to(-8.5, -5.5)
+    cr.line_to(8.5, -5.5)
+    cr.stroke()
+    cr.set_source_rgb(*LED_BRIGHT)
+    cr.set_line_width(2.6)
+    cr.move_to(-8.5, -5.5)
+    cr.line_to(8.5, -5.5)
+    cr.stroke()
+
+    # Garis kontur sambungan cangkang belakang yang rapi (tanpa tombol depan)
+    cr.set_source_rgba(1, 1, 1, 0.10)
+    cr.set_line_width(1.0)
+    cr.move_to(-14, 1.5)
+    cr.curve_to(-6, 3.5, 6, 3.5, 14, 1.5)
+    cr.stroke()
+
+    # Port USB-C kecil di tengah atas
+    rrect(cr, -3.0, -10.8, 6.0, 2.2, 1.0)
+    cr.set_source_rgb(0.06, 0.08, 0.12)
+    cr.fill()
+
+    cr.restore()
+
+
+def _draw_confetti(cr, t, prog):
+    """Confetti warna-warni meledak melayang di sekitar Coolby saat mencetak GOAL!"""
+    colors = (
+        LED,
+        CYAN,
+        AMBER,
+        (0.98, 0.44, 0.56),
+        (0.65, 0.55, 0.98),
+    )
+    for i in range(20):
+        ang = (i / 20.0) * 2 * math.pi + 0.15
+        dist = 36 + (i % 4) * 16 + prog * 34
+        cx = 100 + math.cos(ang) * dist
+        cy = 108 + math.sin(ang) * dist * 0.72 - 14 + prog * prog * 28
+        col = colors[i % len(colors)]
+        al = max(0.0, min(1.0, (1.0 - prog) * 1.45))
+        cr.save()
+        cr.translate(cx, cy)
+        cr.rotate(t * 5.0 + i * 0.9)
+        cr.set_source_rgba(*col, al)
+        if i % 3 == 0:
+            cr.arc(0, 0, 2.6, 0, 2 * math.pi)
+            cr.fill()
+        else:
+            rrect(cr, -4.0, -1.7, 8.0, 3.4, 1.1)
+            cr.fill()
+        cr.restore()
+
+
 def scene_game(cr, t, look=(0, 0), eyes="happy", headphones=False, sx=1.0, sy=1.0, wave=0.0, cool=0.0, **_):
-    """Bermain Game: Coolby memegang gamepad modern + hologram ikon kontroler."""
+    """Bermain Game: Visor jadi arena Air Hockey / Pong + flash GOAL! + Confetti + Stik PS."""
+    # Siklus 5.2 detik: 0..3.6s rally bola kiri-kanan, 3.6..4.5s GOAL! + confetti, 4.5..5.2s selebrasi mata happy + confetti
+    cycle = t % 5.2
+    round_idx = int(t // 5.2)
+    score_l = (round_idx % 5) + 1
+    score_r = (round_idx // 2) % 4
+    in_goal = 3.6 <= cycle < 4.5
+    in_celebrate = cycle >= 4.5
+
+    def draw_pong(vcr):
+        if in_goal:
+            vcr.select_font_face("Monospace", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            vcr.set_font_size(14.5)
+            txt = "GOAL!"
+            e = vcr.text_extents(txt)
+            g = cairo.RadialGradient(100, 114, 2, 100, 114, 34)
+            g.add_color_stop_rgba(0, *LED, 0.45)
+            g.add_color_stop_rgba(1, *LED, 0.0)
+            vcr.set_source(g)
+            vcr.arc(100, 114, 34, 0, 2 * math.pi)
+            vcr.fill()
+            vcr.set_source_rgb(*LED_BRIGHT)
+            vcr.move_to(100 - e.x_advance / 2, 118)
+            vcr.show_text(txt)
+            vcr.set_font_size(8.5)
+            sc = f"{score_l} - {score_r}"
+            es = vcr.text_extents(sc)
+            vcr.set_source_rgba(*AMBER_LIGHT, 0.92)
+            vcr.move_to(100 - es.x_advance / 2, 131)
+            vcr.show_text(sc)
+            return
+
+        # Garis tengah putus-putus
+        vcr.set_source_rgba(1, 1, 1, 0.16)
+        vcr.set_line_width(1.2)
+        for dy in range(92, 136, 7):
+            vcr.move_to(100, dy)
+            vcr.line_to(100, dy + 3.5)
+        vcr.stroke()
+
+        # Skor mini di atas
+        vcr.select_font_face("Monospace", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        vcr.set_font_size(8.5)
+        vcr.set_source_rgba(*LED_BRIGHT, 0.80)
+        vcr.move_to(87, 96)
+        vcr.show_text(str(score_l))
+        vcr.set_source_rgba(*CYAN, 0.80)
+        vcr.move_to(107, 96)
+        vcr.show_text(str(score_r))
+
+        # Pantulan bola bolak-balik (3 kali pantul lalu gol ke kanan!)
+        u = cycle / 3.6
+        # Segitiga pantulan: 0->1->0->1
+        tri = abs(((u * 3.0) % 2.0) - 1.0)
+        bx = 71 + tri * 58
+        by = 114 + math.sin(u * math.pi * 4.5) * 14
+        ly = max(96, min(124, by - 7))
+        # Saat mendekati gol, paddle kanan telat mengejar sedikit
+        ry_target = by - 7 if u < 0.85 else (124 if by < 114 else 96)
+        ry = max(96, min(124, ry_target))
+
+        # Paddle kiri (Mint) & kanan (Cyan)
+        rrect(vcr, 63, ly, 4.0, 16, 2.0)
+        vcr.set_source_rgb(*LED_BRIGHT)
+        vcr.fill()
+        rrect(vcr, 133, ry, 4.0, 16, 2.0)
+        vcr.set_source_rgb(*CYAN)
+        vcr.fill()
+
+        # Jejak gerak bola
+        dir_x = 1.0 if ((u * 3.0) % 2.0) < 1.0 else -1.0
+        for k in range(3, 0, -1):
+            vcr.set_source_rgba(*AMBER, 0.24 * (4 - k) / 3)
+            vcr.arc(bx - dir_x * k * 4.2, by, 3.0 - k * 0.4, 0, 2 * math.pi)
+            vcr.fill()
+
+        # Bola energi amber bercahaya
+        g = cairo.RadialGradient(bx, by, 1, bx, by, 10)
+        g.add_color_stop_rgba(0, *AMBER_LIGHT, 0.85)
+        g.add_color_stop_rgba(1, *AMBER, 0.0)
+        vcr.set_source(g)
+        vcr.arc(bx, by, 10, 0, 2 * math.pi)
+        vcr.fill()
+        vcr.set_source_rgb(1, 0.96, 0.80)
+        vcr.arc(bx, by, 3.3, 0, 2 * math.pi)
+        vcr.fill()
+
     h = 16 + math.sin(t * 3.8) * 4.5
-    sway = math.sin(t * 4.5) * 0.06
+    sway = math.sin(t * 4.5) * 0.055
     cr.save()
     cr.translate(0, -h)
-    sumbot(cr, t, eyes="happy" if eyes == "normal" else eyes, look=(math.sin(t * 4.5) * 0.4, 0.25),
-           headphones=headphones, tilt=sway, arm_l=-0.52, arm_r=0.52, pad=True,
-           sx=sx, sy=sy, wave=wave, cool=cool)
-    # Gamepad modern di depan dada
-    gy = 192 + math.sin(t * 3.8) * 2.5
-    rrect(cr, 78, gy - 8, 44, 18, 9)
-    fill_stroke(cr, JOINT_HI, (0.55, 0.65, 0.78, 0.6), 1.2)
-    # D-pad kiri
-    cr.set_source_rgba(0.90, 0.95, 1.0, 0.85)
-    cr.set_line_width(2.0)
-    cr.move_to(86, gy + 1); cr.line_to(94, gy + 1)
-    cr.move_to(90, gy - 3); cr.line_to(90, gy + 5)
-    cr.stroke()
-    # Tombol aksi mint/amber kanan
-    cr.set_source_rgb(*LED_BRIGHT)
-    cr.arc(110, gy - 1.5, 2.0, 0, 2 * math.pi); cr.fill()
-    cr.set_source_rgb(*AMBER)
-    cr.arc(114.5, gy + 2.5, 2.0, 0, 2 * math.pi); cr.fill()
+    sumbot(cr, t, eyes="happy", look=(0, 0), headphones=headphones,
+           tilt=sway, arm_l=-0.46, arm_r=0.46, pad=True,
+           sx=sx, sy=sy, wave=wave, cool=cool,
+           visor_cb=None if in_celebrate else draw_pong)
+    # Stik PlayStation di depan tangan Coolby
+    gy = 196 + math.sin(t * 3.8) * 2.5
+    _draw_ps_controller(cr, 100, gy)
+    # Confetti saat GOAL! & Selebrasi
+    if in_goal or in_celebrate:
+        _draw_confetti(cr, t, (cycle - 3.6) / 1.6)
     cr.restore()
     if headphones:
         _notes(cr, t)
@@ -1094,6 +1264,104 @@ SCENES = {
     "beach": scene_beach,
     "pool": scene_pool,
 }
+
+
+ARCH_BUTTONS = (
+    ("chat", "Ngobrol", 24.0, 14.0, LED),
+    ("game", "Game", 100.0, -18.0, CYAN),
+    ("apps", "Aplikasi", 176.0, 14.0, AMBER),
+)
+
+
+def hover_arch(cr, alpha, hovered_key=None):
+    """3 tombol aksi melengkung (arch) di atas kepala Coolby: Ngobrol, Game, Aplikasi."""
+    if alpha <= 0.02:
+        return
+    a = min(1.0, max(0.0, alpha))
+    ease = 1.0 - (1.0 - a) ** 3
+
+    # Busur garis tipis penghubung di belakang tombol
+    cr.save()
+    cr.set_source_rgba(*LED, 0.24 * ease)
+    cr.set_line_width(1.4)
+    cr.new_sub_path()
+    cr.arc(100, 96, 114 * (0.72 + 0.28 * ease), -math.pi * 0.74, -math.pi * 0.26)
+    cr.stroke()
+    cr.restore()
+
+    for key, label, tx, ty, col in ARCH_BUTTONS:
+        # Animasi mekar keluar dari pusat kepala (100, 82)
+        bx = 100.0 + (tx - 100.0) * ease
+        by = 82.0 + (ty - 82.0) * ease
+        is_hov = (hovered_key == key)
+        rad = 19.5 if is_hov else 17.5
+
+        cr.save()
+        cr.translate(bx, by)
+
+        # Halo cahaya halus saat disorot
+        if is_hov:
+            g = cairo.RadialGradient(0, 0, 4, 0, 0, 28)
+            g.add_color_stop_rgba(0, *col, 0.42 * ease)
+            g.add_color_stop_rgba(1, *col, 0.0)
+            cr.set_source(g)
+            cr.arc(0, 0, 28, 0, 2 * math.pi)
+            cr.fill()
+
+        # Lingkaran kaca gelap
+        cr.new_sub_path()
+        cr.arc(0, 0, rad, 0, 2 * math.pi)
+        cr.set_source_rgba(0.06, 0.10, 0.17, (0.94 if is_hov else 0.84) * ease)
+        cr.fill_preserve()
+        cr.set_source_rgba(*col, (0.95 if is_hov else 0.55) * ease)
+        cr.set_line_width(1.8 if is_hov else 1.2)
+        cr.stroke()
+
+        # Ikon vektor kustom di dalam lingkaran
+        cr.set_source_rgba(*col, 0.96 * ease)
+        cr.set_line_width(1.7)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        if key == "chat":
+            # Balon chat vektor
+            rrect(cr, -7.5, -6.0, 15.0, 10.5, 4.0)
+            cr.stroke()
+            cr.move_to(-2.5, 4.5)
+            cr.line_to(-5.5, 7.5)
+            cr.line_to(1.0, 4.5)
+            cr.stroke()
+            for dx in (-3.2, 0.0, 3.2):
+                cr.arc(dx, -0.8, 1.0, 0, 2 * math.pi)
+                cr.fill()
+        elif key == "game":
+            # Ikon gamepad vektor
+            rrect(cr, -8.5, -5.0, 17.0, 10.0, 4.5)
+            cr.stroke()
+            cr.move_to(-5.5, 0.0); cr.line_to(-1.5, 0.0)
+            cr.move_to(-3.5, -2.0); cr.line_to(-3.5, 2.0)
+            cr.stroke()
+            cr.arc(3.5, -1.3, 1.1, 0, 2 * math.pi); cr.fill()
+            cr.arc(5.5, 1.3, 1.1, 0, 2 * math.pi); cr.fill()
+        elif key == "apps":
+            # Grid 3x3 aplikasi vektor
+            for r_i in range(3):
+                for c_i in range(3):
+                    rrect(cr, -6.5 + c_i * 5.0, -6.5 + r_i * 5.0, 3.0, 3.0, 0.8)
+                    cr.fill()
+
+        # Label mini rapi di bawah lingkaran (selalu jelas terbaca)
+        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(8.8 if is_hov else 8.2)
+        e = cr.text_extents(label)
+        pw = e.x_advance + 10
+        rrect(cr, -pw / 2, rad + 3.5, pw, 14, 6)
+        cr.set_source_rgba(0.05, 0.08, 0.14, (0.92 if is_hov else 0.78) * ease)
+        cr.fill()
+        cr.set_source_rgba(0.95, 0.98, 1.0, (1.0 if is_hov else 0.88) * ease)
+        cr.move_to(-e.x_advance / 2, rad + 13.5)
+        cr.show_text(label)
+
+        cr.restore()
 
 
 def controls(cr, playing, alpha):

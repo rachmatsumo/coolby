@@ -61,6 +61,7 @@ ICONS = {
     "send": '<path d="M21 3L10 14"/><path d="M21 3l-6.5 18-4.5-7-7-4.5L21 3Z"/>',
     "file": '<path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8L14 3.5Z"/><path d="M14 3.5V8h4.5"/>',
     "image": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M20.5 15.5l-4.5-4.5-6 6-2.5-2.5-4 4"/>',
+    "gamepad": '<path d="M6.5 8h11a4 4 0 0 1 3.9 4.8l-.8 3.6a2.3 2.3 0 0 1-3.8 1.2L14.8 16H9.2l-2 1.6a2.3 2.3 0 0 1-3.8-1.2l-.8-3.6A4 4 0 0 1 6.5 8Z"/><path d="M7 12h3M8.5 10.5v3M15.5 11.2h.01M17.2 12.8h.01"/>',
     "music": '<path d="M9 18V6.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     "disc": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3.5a8.5 8.5 0 0 1 6 2.5"/>',
     "play": '<polygon points="7,5 19,12 7,19" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',

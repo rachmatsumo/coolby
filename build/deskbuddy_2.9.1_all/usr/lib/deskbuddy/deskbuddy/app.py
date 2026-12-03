@@ -37,6 +37,7 @@ from .media import MediaWatcher  # noqa: E402
 from .pet import Pet  # noqa: E402
 from .sticky import CSS as STICKY_CSS  # noqa: E402
 from .sticky import StickyManager  # noqa: E402
+from .tictactoe import HoverMenu, TicTacToeWindow  # noqa: E402
 from .tray import TrayIcon  # noqa: E402
 
 APP_CSS = STICKY_CSS + """
@@ -242,6 +243,28 @@ window.deskwin, window.deskwin decoration {
     font-size: 8.5pt;
     color: #e0f2fe;
 }
+.hover-pill {
+    background-color: rgba(12, 18, 30, 0.88);
+    border-radius: 16px;
+    padding: 6px 8px;
+    border: 1px solid rgba(52, 211, 153, 0.38);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.ttt-cell {
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    box-shadow: none;
+    background-image: none;
+}
+.ttt-cell:hover {
+    background-color: rgba(52, 211, 153, 0.16);
+    border-color: rgba(52, 211, 153, 0.45);
+}
+.ttt-win {
+    background-color: rgba(52, 211, 153, 0.28);
+    border-color: rgba(52, 211, 153, 0.80);
+}
 window.sumbot, window.sumbot *, window.coolby, window.coolby * { background: transparent; box-shadow: none; }
 """
 
@@ -359,6 +382,7 @@ class DeskBuddy(Gtk.Application):
                 w.show_all()
 
         self.launcher = QuickLauncher(self)
+        self.tictactoe = TicTacToeWindow(self)
         self.tray = TrayIcon(self)
         if self.weather_auto:
             self.auto_detect_weather(silent=True)
@@ -368,6 +392,9 @@ class DeskBuddy(Gtk.Application):
     def open_claude_chat(self):
         self.claude_w.reveal(front=True)
         self.claude_view.entry.grab_focus()
+
+    def open_tictactoe(self):
+        self.tictactoe.open_near_pet()
 
     def summon_coolby(self):
         """Panggil Coolby ke atas jendela aktif dan tampilkan Quick Launcher (Ctrl+Shift+Q)."""

@@ -6,6 +6,7 @@
 """
 import base64
 import datetime
+import glob
 import json
 import mimetypes
 import os
@@ -116,6 +117,28 @@ def _sandbox_cwd():
     d = os.path.join(storage.DATA_DIR, "sandbox")
     os.makedirs(d, mode=0o700, exist_ok=True)
     return d
+
+
+def _find_claude_cli():
+    """Cari binary 'claude' termasuk di NVM, ~/.local/bin, npm-global, dan Claude Desktop (saat autostart tanpa .bashrc)."""
+    found = shutil.which("claude")
+    if found:
+        return found
+    home = os.path.expanduser("~")
+    candidates = [
+        os.path.join(home, ".local", "bin", "claude"),
+        os.path.join(home, ".npm-global", "bin", "claude"),
+        os.path.join(home, ".claude", "local", "claude"),
+        "/usr/local/bin/claude",
+    ]
+    # NVM node versions (ambil versi terbaru dulu)
+    candidates.extend(sorted(glob.glob(os.path.join(home, ".nvm", "versions", "node", "*", "bin", "claude")), reverse=True))
+    # Claude Desktop claude-code binary
+    candidates.extend(sorted(glob.glob(os.path.join(home, ".config", "Claude", "claude-code", "*", "claude")), reverse=True))
+    for p in candidates:
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return None
 
 
 def _md_to_pango(text):
@@ -487,7 +510,7 @@ class ClaudeChatView(Gtk.Box):
 
     def _refresh_mode_label(self):
         if self.backend == "cli":
-            cli_ok = bool(shutil.which("claude"))
+            cli_ok = bool(_find_claude_cli())
             st = "Coolby  |  Claude CLI" + ("" if cli_ok else " (Belum terpasang)")
         else:
             st = f"Coolby  |  {self._model_label()}" + ("" if self._api_key() else " (API belum diatur)")
@@ -816,7 +839,8 @@ class ClaudeChatView(Gtk.Box):
             GLib.idle_add(self._finish, ai_lbl, "", f"Gagal menghubungi Claude API: {exc}")
 
     def _run_cli(self, text, files, ai_lbl, snapshot):
-        if not shutil.which("claude"):
+        claude_bin = _find_claude_cli()
+        if not claude_bin:
             GLib.idle_add(
                 self._finish, ai_lbl, "",
                 "Claude Code CLI ('claude') belum terpasang. Install dengan:\nnpm install -g @anthropic-ai/claude-code\natau ganti ke mode Anthropic API Key di pengaturan.",
@@ -838,7 +862,7 @@ class ClaudeChatView(Gtk.Box):
                 if text:
                     parts.append("Pesan pengguna:\n" + text)
                 cmd = [
-                    "claude", "-p",
+                    claude_bin, "-p",
                     "--output-format", "text",
                     "--append-system-prompt", f"{self.persona}\n\n{widget_context.task_instruction()}",
                     "--tools", "Read" if copies else "",   # tanpa Bash/Write/Edit/Web
@@ -848,8 +872,12 @@ class ClaudeChatView(Gtk.Box):
                 ]
                 if self.cli_started:
                     cmd.append("--continue")
+                env = os.environ.copy()
+                bin_dir = os.path.dirname(claude_bin)
+                if bin_dir and bin_dir not in env.get("PATH", "").split(os.pathsep):
+                    env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
                 # prompt lewat stdin: tidak terlihat di `ps` dan tidak bisa dibaca sebagai opsi
-                proc = subprocess.run(cmd, input="\n\n".join(parts), cwd=sandbox,
+                proc = subprocess.run(cmd, input="\n\n".join(parts), cwd=sandbox, env=env,
                                       capture_output=True, text=True, timeout=120)
             if proc.returncode == 0:
                 self.cli_started = True

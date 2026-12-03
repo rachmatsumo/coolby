@@ -127,6 +127,7 @@ class Pet(Gtk.Window):
         self.last_ptr, self.last_ptr_change = (0, 0), now
         self.last_set = None
         self.hover_a = 0.0
+        self.arch_hover = None
         self.arm_ext, self.arms_until, self.next_arms = 0.0, 0.0, now + 6
         self.vx, self.lean = 0.0, 0.0
         self.shape_key = None
@@ -204,11 +205,11 @@ class Pet(Gtk.Window):
             return cairo.RectangleInt(int(x * s), int(y * s), int(w * s), int(h * s))
 
         if self.scene == "stand":
-            region = cairo.Region(rect(OX + 20, OY + 15, 160, 245))
+            region = cairo.Region(rect(OX - 12, OY - 44, 224, 304))
         elif self.scene == "sleep":
             region = cairo.Region(rect(OX + 20, OY + 80, 160, 190))
         else:
-            region = cairo.Region(rect(OX - 45, OY + 15, 290, 260))
+            region = cairo.Region(rect(OX - 45, OY - 44, 290, 319))
         if self.media.has_player and self.scene != "sleep":
             region.union(rect(OX + BAR[0], OY + BAR[1], BAR[2], BAR[3]))
         gw.input_shape_combine_region(region, 0, 0)
@@ -404,9 +405,21 @@ class Pet(Gtk.Window):
             self.media.play_pause()
             return True
         if e.button == 1:
+            ex, ey = e.x / self.scale, e.y / self.scale
+            # Cek klik pada 3 tombol arch di atas kepala Coolby (Ngobrol, Game, Aplikasi)
+            if self.hover_a > 0.35 and self.scene != "sleep" and time.monotonic() >= self.say_until:
+                for key, _lbl, bx, by, _col in art.ARCH_BUTTONS:
+                    if math.hypot(ex - (OX + bx), ey - (OY + by)) <= 24:
+                        self.press = None
+                        if key == "chat":
+                            self.app.open_claude_chat()
+                        elif key == "game":
+                            self.app.open_tictactoe()
+                        elif key == "apps":
+                            self.app.launcher.toggle_near_pet()
+                        return True
             if self.hover_a > 0.3 and self.media.has_player and self.scene != "sleep":
                 bx, by, bw, bh = BAR
-                ex, ey = e.x / self.scale, e.y / self.scale
                 if OX + bx <= ex <= OX + bx + bw and OY + by <= ey <= OY + by + bh:
                     if ex < OX + 86.5:
                         self.media.prev()
@@ -503,8 +516,9 @@ class Pet(Gtk.Window):
         def sep():
             menu.append(Gtk.SeparatorMenuItem())
 
-        # Akses cepat Coolby Chat
+        # Akses cepat Coolby Chat & Game
         item("Coolby Chat", self.app.open_claude_chat)
+        item("Main Tic-Tac-Toe", self.app.open_tictactoe)
         item("Widget ke depan", self.app.toggle_front, check=self.app.widgets_front)
 
         # Submenu Buka Aplikasi cepat
@@ -679,9 +693,19 @@ class Pet(Gtk.Window):
         self.arm_ext += (want - self.arm_ext) * 0.12
 
         wx, wy = (px - self.x) / self.scale, (py - self.y) / self.scale
-        over = OX + 20 <= wx <= OX + 180 and OY + 15 <= wy <= OY + 305
-        target = 1.0 if (over and self.scene != "sleep") else 0.0
-        self.hover_a += (target - self.hover_a) * 0.25
+        over_body = OX + 20 <= wx <= OX + 180 and OY + 15 <= wy <= OY + 305
+        over_arch = (self.hover_a > 0.2) and (OX - 12 <= wx <= OX + 212 and OY - 44 <= wy <= OY + 55)
+        over = over_body or over_arch
+        target = 1.0 if (over and self.scene != "sleep" and not self.user_drag) else 0.0
+        self.hover_a += (target - self.hover_a) * 0.24
+
+        # Deteksi tombol arch mana yang sedang disorot
+        self.arch_hover = None
+        if self.hover_a > 0.35 and self.scene != "sleep":
+            for key, _lbl, bx, by, _col in art.ARCH_BUTTONS:
+                if math.hypot(wx - (OX + bx), wy - (OY + by)) <= 24:
+                    self.arch_hover = key
+                    break
 
         if now > self.blink_next:
             self.blink_until = now + 0.14
@@ -793,4 +817,9 @@ class Pet(Gtk.Window):
             cr.restore()
         if self.say_text and now < self.say_until:
             art.bubble(cr, self.say_text, cx=W / 2, y=2, width=W, alpha=min(1.0, (self.say_until - now) / 0.4))
+        elif self.hover_a > 0.02 and self.scene != "sleep":
+            cr.save()
+            cr.translate(OX, OY)
+            art.hover_arch(cr, self.hover_a, self.arch_hover)
+            cr.restore()
         return False
